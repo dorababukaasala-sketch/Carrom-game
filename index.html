@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Carrom</title>
+<style>
+:root{--bg:#efe6d6;--ink:#2b1d12;--mut:#7a6650;--card:#fbf6ea;--wood:#6b3e1e;--acc:#a3361f;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1d1610;--ink:#f1e5d0;--mut:#b29c80;--card:#2a2016;--wood:#4a2a14;--acc:#e0654a}}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Georgia,"Palatino Linotype",serif;display:flex;justify-content:center}
+.app{width:100%;max-width:640px;padding:14px}
+h1{margin:0 0 10px;font-size:26px;letter-spacing:.5px}
+.bar{display:flex;gap:8px;margin-bottom:10px}
+.sc{flex:1;background:var(--card);border-radius:10px;padding:8px 12px;border:2px solid transparent}
+.sc.on{border-color:var(--acc)}
+.sc b{font-size:26px;display:block;line-height:1.1}
+.sc span{font-size:13px;color:var(--mut)}
+.frame{background:var(--wood);padding:14px;border-radius:14px}
+canvas{display:block;width:100%;height:auto;border-radius:4px;touch-action:none}
+.home{text-align:center;padding-top:24px}.home h1{font-size:46px;margin:8px 0}.home p{color:var(--mut);margin:0 0 24px}.modes{display:grid;gap:12px}.mode{display:block;width:100%;text-align:left;padding:16px 18px;background:var(--card);color:var(--ink);border:2px solid var(--wood);border-radius:14px;font-size:21px}.mode small{display:block;font-size:14px;color:var(--mut);margin-top:4px}.mode:disabled{opacity:.55;cursor:default}.top{display:flex;justify-content:space-between;align-items:center;gap:8px}.top h1{font-size:22px}[hidden]{display:none!important}.sc.low b{color:var(--acc)}.waitbox{background:var(--card);border:2px dashed var(--wood);border-radius:14px;padding:16px;margin-top:16px}.waitbox p{margin:10px 0 0;font-size:15px}#bigcode{font-size:46px;letter-spacing:8px;font-weight:bold;margin:4px 0 8px}.chip{display:inline-block;padding:4px 12px;border-radius:99px;background:var(--card);font-size:13px;color:var(--mut)}.frame{position:relative}.end{display:none;position:absolute;inset:14px;background:rgba(20,12,6,.72);color:#fff;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;border-radius:4px}.end.show{display:flex}.end h2{margin:0;font-size:44px}.end p{margin:0;font-size:20px}.end.win h2{color:#8fe08f}.end.lose h2{color:#ff8a75}
+.msg{min-height:44px;margin:10px 0 6px;font-size:16px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:14px;color:var(--mut)}
+.row input[type=range]{flex:1;min-width:140px;accent-color:var(--acc)}
+button,select{font:inherit;padding:7px 12px;border-radius:8px;border:1px solid var(--mut);background:var(--card);color:var(--ink)}
+button{background:var(--acc);color:#fff;border-color:var(--acc);cursor:pointer}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+</style></head><body><div class="app">
+<div id="home" class="home"><h1>Carrom</h1><p>Flick, pocket and cover the queen.</p><div class="modes"><button class="mode" id="play-ai">Computer mode<small>Play white against the computer. Choose Easy, Medium or Hard.</small></button><button class="mode" id="play-2p">Two players<small>Take turns on the same device, white vs black, with the same rules.</small></button><button class="mode" id="play-on">Play online<small>Play a friend in a shared room using a room code.</small></button></div></div>
+<div id="lobby" class="home" hidden><h1 style="font-size:34px">Play online</h1><p>Play a friend on their own device. One of you creates a room and shares the code; the other joins with it.</p><div class="modes"><button class="mode" id="mk">Create room<small>Get a code to share with your friend</small></button><input id="code" aria-label="Room code" placeholder="ROOM CODE" maxlength="8" style="font:inherit;padding:12px;border-radius:10px;border:2px solid var(--wood);background:var(--card);color:var(--ink);text-transform:uppercase;text-align:center;letter-spacing:3px"><button class="mode" id="jn">Join room<small>Enter the code above</small></button></div><div id="wait" class="waitbox" hidden><span style="color:var(--mut)">Your room code</span><div id="bigcode"></div><button id="cp">Copy code</button><p>Send this code to your friend. The game starts as soon as they join.</p></div><p id="lstat" role="status" style="margin-top:16px"></p><p id="diag" style="font-size:13px;color:var(--mut)"></p><button id="lback">Back</button></div>
+<div id="game" hidden><div class="top"><h1 id="gt">Carrom · Computer mode</h1><button id="home-btn">Home</button></div><div class="chip" id="chip" hidden style="margin-bottom:8px"></div>
+<div class="bar">
+<div class="sc on" id="sw"><span id="n1">You (white)</span><b id="s1">0</b></div>
+<div class="sc" id="tm" style="flex:0 0 76px;text-align:center"><span>Time</span><b id="tv">30</b></div>
+<div class="sc" id="sb"><span id="n2">Computer (black)</span><b id="s2">0</b></div>
+</div>
+<div class="row" id="row2" style="margin-bottom:8px" hidden><label for="pos2">Player 2 striker</label><input id="pos2" type="range" min="100" max="500" value="300"></div>
+<div class="frame"><canvas id="c" width="600" height="600"></canvas><div class="end" id="end" role="alert"><h2 id="endT"></h2><p id="endS"></p><button id="again">Play again</button><button id="leave2" hidden style="background:var(--card);color:#222">Leave</button></div></div>
+<div class="msg" id="msg"></div>
+<div class="row"><label for="pos" id="l1">Striker position</label><input id="pos" type="range" min="100" max="500" value="300"></div>
+<div class="row" style="margin-top:10px">
+<label for="lvl" id="lvlL">Computer skill</label>
+<select id="lvl"><option value="0.09">Easy</option><option value="0.04" selected>Medium</option><option value="0.012">Hard</option></select>
+<button id="new">New game</button></div>
+<p class="row" style="margin-top:12px">You have 30 seconds per turn; if time runs out the turn passes to the opponent. Slide the striker along your baseline, then drag back from it like a slingshot and release. Pocket your white coins to keep your turn. To claim the queen (3 points) you must pocket it and then cover it by pocketing one of your own coins on your very next shot, otherwise it returns to the centre. Until the queen is claimed, a player's last coin can't be pocketed: it is put back on the board. If your striker falls in a pocket, you must put one of your own coins back in the middle of the board (that coin's point is taken away) and the turn passes to the opponent.</p>
+</div></div>
+<script>
+const cv=document.getElementById('c'),g=cv.getContext('2d'),W=600,RS=16,RC=12,PR=21,PI=16,SUB=4,FR=Math.pow(.985,1/SUB),MAXV=24;
+const $=id=>document.getElementById(id);
+const PK=[[PI,PI],[W-PI,PI],[PI,W-PI],[W-PI,W-PI]];
+let online=false,nr=null,myRole='w',oppPeer=null,started=false,spectate=false,vs2=false,pendingQ=null,cred,owe,bodies,striker,cur,state,score,aim=null,drag=false,foul,pk,over;
+function B(x,y,t){return{x,y,vx:0,vy:0,t,r:t=='s'?RS:RC,m:t=='s'?2.2:1}}
+function init(){
+ bodies=[B(W/2,W/2,'q')];
+ for(let i=0;i<6;i++){const a=i*Math.PI/3;bodies.push(B(W/2+26*Math.cos(a),W/2+26*Math.sin(a),i%2?'b':'w'))}
+ for(let i=0;i<12;i++){const a=i*Math.PI/6+Math.PI/12;bodies.push(B(W/2+52*Math.cos(a),W/2+52*Math.sin(a),i%2?'b':'w'))}
+ score={w:0,b:0};cred={w:0,b:0};owe={w:0,b:0};pendingQ=null;cur='w';over=false;myRM=opRM=false;$('end').className='end';startTurn();
+}
+function startTurn(){
+ state='aim';pk=[];foul=false;tLeft=30;showT();
+ const sl=vs2&&cur=='b'?$('pos2'):$('pos');striker=B(0,cur=='w'?500:100,'s');striker.x=freeX(+sl.value,striker.y);sl.value=striker.x;$('pos').disabled=vs2&&cur=='b';$('pos2').disabled=cur=='w';
+ bodies=bodies.filter(o=>o.t!='s');bodies.push(striker);
+ $('sw').classList.toggle('on',cur=='w');$('sb').classList.toggle('on',cur=='b');
+ $('s1').textContent=score.w;$('s2').textContent=score.b;
+ if(online&&cur!=myRole){state='wait';say('Waiting for your opponent\'s move...')}else if(cur=='w'||vs2)say((vs2?(cur=='w'?'Player 1 (white)':'Player 2 (black)'):'You')+': position the striker, then drag back and release.');
+ else{say('Computer is thinking…');state='ai';setTimeout(aiMove,900)}
+}
+function say(t){$('msg').textContent=t}
+function launch(vx,vy){if(online&&nr)nr.emit('shot',{sx:striker.x,vx,vy}).catch(()=>{});state='move';striker.vx=vx;striker.vy=vy}
+function step(){
+ for(const o of bodies){o.x+=o.vx/SUB;o.y+=o.vy/SUB;o.vx*=FR;o.vy*=FR;
+  if(o.x<o.r){o.x=o.r;o.vx=Math.abs(o.vx)*.8}if(o.x>W-o.r){o.x=W-o.r;o.vx=-Math.abs(o.vx)*.8}
+  if(o.y<o.r){o.y=o.r;o.vy=Math.abs(o.vy)*.8}if(o.y>W-o.r){o.y=W-o.r;o.vy=-Math.abs(o.vy)*.8}}
+ for(let i=0;i<bodies.length;i++)for(let j=i+1;j<bodies.length;j++){
+  const a=bodies[i],b=bodies[j];let dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy),s=a.r+b.r;
+  if(d<s&&d>0){const nx=dx/d,ny=dy/d,ov=s-d,im=1/a.m+1/b.m;
+   a.x-=nx*ov/a.m/im;a.y-=ny*ov/a.m/im;b.x+=nx*ov/b.m/im;b.y+=ny*ov/b.m/im;
+   const vn=(b.vx-a.vx)*nx+(b.vy-a.vy)*ny;
+   if(vn<0){const k=-(1.9)*vn/im;a.vx-=k*nx/a.m;a.vy-=k*ny/a.m;b.vx+=k*nx/b.m;b.vy+=k*ny/b.m}}}
+ for(let i=bodies.length-1;i>=0;i--){const o=bodies[i];
+  if(PK.some(p=>Math.hypot(o.x-p[0],o.y-p[1])<PR-2)){
+   bodies.splice(i,1);if(o.t=='s')foul=true;else pk.push(o.t)}}
+}
+function settle(){
+ const other=cur=='w'?'b':'w';let own=false,txt=[];
+ bodies=bodies.filter(o=>o.t!='s');
+ for(const t of pk){
+  if(t=='q'){}
+  else if(t==cur){if(owe[cur]>0){owe[cur]--;place(cur);txt.push('own coin (put back to clear penalty)')}else{score[cur]++;cred[cur]++;txt.push('own coin')}own=true}
+  else{score[other]++;txt.push('opponent coin')}}
+ const ownIn=pk.includes(cur),qIn=pk.includes('q');let qBack=false;if(pendingQ===cur){if(foul||!ownIn)qBack=true;else{score[cur]+=3;pendingQ=null;txt.push('queen covered (+3)')}}if(qIn){if(foul)qBack=true;else if(ownIn||!bodies.some(o=>o.t==cur)){score[cur]+=3;txt.push('queen claimed (+3)')}else{pendingQ=cur;own=true;txt.push('queen pocketed - cover it with your next shot')}}if(qBack){pendingQ=null;place('q');txt.push('queen not covered, returned to the centre')}if(foul){own=false;foulPenalty();txt.push('striker pocketed, coin put in the middle (−1)')}
+ for(const t of['w','b']){if(!bodies.some(o=>o.t==t)&&(pendingQ||bodies.some(o=>o.t=='q'))){place(t);if(pk.includes(t)){score[t]=Math.max(0,score[t]-1);if(t==cur)cred[cur]=Math.max(0,cred[cur]-1)}if(t==cur)own=false;txt.push('last coin must stay for the queen, put back')}}
+ const who=vs2?(cur=='w'?'Player 1':'Player 2'):cur=='w'?'You':'Computer';
+ const left=t=>bodies.filter(o=>o.t==t).length;
+ $('s1').textContent=score.w;$('s2').textContent=score.b;
+ if(!pendingQ&&!bodies.some(o=>o.t=='q')&&(!left('w')||!left('b'))){
+  over=true;state='over';const d=score.w-score.b;
+  showEnd(d);netSync('');return}
+ if(!own)cur=other;
+ startTurn();
+ netSync(txt.length?who+': '+txt.join(', ')+(own?' (goes again)':''):'');if(txt.length)say(who+': '+txt.join(', ')+(own?' – goes again.':'.')+' '+$('msg').textContent);
+}
+function showEnd(d){
+ const e=$('end');e.className='end show '+(d==0?'':(online?(d>0)==(myRole=='w'):d>0)?'win':'lose');
+ $('endT').textContent=online?(d==0?'It\u2019s a draw':(d>0)==(myRole=='w')?'You won!':'You lost'):vs2?(d>0?'Player 1 wins!':d<0?'Player 2 wins!':'It\u2019s a draw'):d>0?'You won!':d<0?'You lost':'It\u2019s a draw';
+ $('again').textContent=online?'Rematch':'Play again';$('again').disabled=false;$('leave2').hidden=!online;$('endS').textContent=`${vs2?'Player 1':'You'} ${score.w} – ${vs2?'Player 2':'Computer'} ${score.b}`;
+ say(d>0?'You won!':d<0?'You lost.':'Draw.');
+}
+function place(t){const c=B(W/2,W/2,t);for(let k=0;k<200;k++){const a=k*2.4,r=k*1.6;c.x=W/2+r*Math.cos(a);c.y=W/2+r*Math.sin(a);if(bodies.every(o=>Math.hypot(o.x-c.x,o.y-c.y)>2*RC+1))break}bodies.push(c)}
+function foulPenalty(){const n=bodies.filter(o=>o.t==cur).length;if(n<9){if(cred[cur]>0){cred[cur]--;score[cur]=Math.max(0,score[cur]-1)}else{const o=cur=='w'?'b':'w';score[o]=Math.max(0,score[o]-1)}place(cur)}else owe[cur]++}
+let tLeft=30;function showT(){$('tv').textContent=tLeft;$('tm').classList.toggle('low',tLeft<=5)}
+function timeUp(){drag=false;aim=null;let m=(vs2?(cur=='w'?'Player 1':'Player 2'):'You')+' ran out of time.';if(pendingQ===cur){pendingQ=null;place('q');m+=' Queen returned to the centre.'}bodies=bodies.filter(o=>o.t!='s');cur=cur=='w'?'b':'w';startTurn();netSync(m);say(m+' '+$('msg').textContent)}
+setInterval(()=>{if(!$('game').hidden&&state=='aim'&&!over){tLeft--;showT();if(tLeft<=0)timeUp()}},1000);
+function ok(x,y){return bodies.every(o=>o.t=='s'||Math.hypot(o.x-x,o.y-y)>=RS+o.r)}
+function freeX(x,y){if(ok(x,y))return x;for(let d=2;d<=400;d+=2)for(const s of[-1,1]){const nx=x+s*d;if(nx>=100&&nx<=500&&ok(nx,y))return nx}return x}
+let dgT=null,roomCode='',oppHere=true,myRM=false,opRM=false;
+function setChip(){$('chip').textContent='Room '+roomCode+' \u00b7 You play '+(myRole=='w'?'white (bottom)':'black (top)')+' \u00b7 '+(oppHere?'Opponent connected':'Opponent disconnected')}
+function tryRM(){if(myRM&&opRM){myRM=opRM=false;init()}}
+function rematch(){myRM=true;$('again').disabled=true;$('again').textContent='Waiting for opponent...';if(nr)nr.emit('rematch',{}).catch(()=>{});tryRM()}
+function netSync(m){if(!online||!nr)return;nr.emit('sync',{c:bodies.filter(o=>o.t!='s').map(o=>[o.t,Math.round(o.x*10)/10,Math.round(o.y*10)/10]),s:score,cr:cred,ow:owe,pq:pendingQ,cur,over,m:String(m||'')}).catch(()=>{})}
+let leftT=null;
+function leaveNet(){clearInterval(dgT);$('diag').textContent='';clearTimeout(leftT);leftT=null;if(nr){nr.leave().catch(()=>{});nr=null}online=false;started=false;spectate=false;vs2=false;$('chip').hidden=true;$('home-btn').textContent='Home'}
+const nn=o=>({w:+(o&&o.w)||0,b:+(o&&o.b)||0});
+function startOnline(i,op){started=true;online=true;vs2=true;myRole=i?'b':'w';oppPeer=op;$('lobby').hidden=true;$('game').hidden=false;
+ $('n1').textContent=myRole=='w'?'You (white)':'Opponent (white)';$('n2').textContent=myRole=='b'?'You (black)':'Opponent (black)';
+ $('lvl').hidden=$('lvlL').hidden=true;$('new').hidden=true;$('row2').hidden=myRole=='w';$('l1').parentElement.hidden=myRole=='b';
+ $('l1').textContent='Your striker';$('row2').querySelector('label').textContent='Your striker';$('gt').textContent='Carrom \u00b7 Online';oppHere=true;setChip();$('chip').hidden=false;$('wait').hidden=true;$('home-btn').textContent='Leave game';init()}
+function wsRoom(){return new Promise((res,rej)=>{
+ let ws;try{ws=new WebSocket((location.protocol=='https:'?'wss://':'ws://')+location.host+'/ws')}catch(e){rej(e);return}
+ let myId=null,list=[],pcb=[],h={},pend=null;
+ const send=o=>{if(ws.readyState==1)ws.send(JSON.stringify(o))};
+ const nrObj={
+  peers:()=>list.map(p=>({peer:p.id,isMe:p.id==myId,sameTab:p.id==myId,presence:p.presence||{}})),
+  onPeers:f=>{pcb.push(f)},
+  on:(t,f)=>{h[t]=f},
+  emit:(t,d)=>{send({t:'emit',topic:t,data:d});return Promise.resolve()},
+  presence:p=>{send({t:'presence',p});return Promise.resolve()},
+  leave:()=>{try{ws.close()}catch(e){}return Promise.resolve()}};
+ const room={connected:()=>ws.readyState==1,
+  join:code=>new Promise((ok,no)=>{pend={ok:()=>ok(nrObj),no};send({t:'join',room:code});setTimeout(()=>{if(pend){pend=null;no({code:'timeout'})}},8000)})};
+ const to=setTimeout(()=>{rej(new Error('timeout'));try{ws.close()}catch(e){}},8000);
+ ws.onopen=()=>{clearTimeout(to);res(room)};
+ ws.onerror=()=>{clearTimeout(to);rej(new Error('ws'))};
+ ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(x){return}
+  if(m.t=='hello')myId=m.id;
+  else if(m.t=='joined'){if(pend){const q=pend;pend=null;q.ok()}}
+  else if(m.t=='error'){if(pend){const q=pend;pend=null;q.no({code:m.code})}}
+  else if(m.t=='peers'){list=m.list||[];pcb.forEach(f=>f())}
+  else if(m.t=='msg'&&h[m.topic])h[m.topic]({data:m.data,isMe:false,peer:m.peer})};
+ ws.onclose=()=>{if(started&&!over){over=true;state='idle';say('Connection lost. Press Leave game to go back.')}};
+})}
+async function joinRoom(code,host){
+ const st=$('lstat');leaveNet();$('wait').hidden=true;st.textContent='Connecting...';
+ let room=null,why='';try{room=await wsRoom()}catch(e){why='Could not reach the game server.'}
+ if(!room){st.textContent=why+' Check your internet connection and try again.';return}
+ let r;try{r=await room.join('carrom-'+code)}catch(e){st.textContent=(e&&e.code=='room_full')?'That room already has the maximum number of people.':'Could not join that room. Please check the code and try again.';return}
+ nr=r;const me=Math.random().toString(36).slice(2,10);
+ const sorted=()=>nr.peers().filter(p=>p.presence&&p.presence.id).sort((a,b)=>(a.presence.t-b.presence.t)||(a.presence.id<b.presence.id?-1:1));
+ nr.onPeers(()=>{if(!nr)return;const ro=sorted(),i=ro.findIndex(p=>p.isMe&&p.sameTab);
+  if(!started){if(ro.length>=2&&i>=0&&i<2)startOnline(i,ro[1-i].peer);else if(ro.length>=2&&i>=2)st.textContent='This room already has two players.'}
+  else if(ro.some(p=>p.peer==oppPeer)){clearTimeout(leftT);leftT=null;oppHere=true;setChip()}
+  else if(!leftT&&!over){oppHere=false;setChip();leftT=setTimeout(()=>{if(started&&!over){over=true;state='idle';say('Your opponent left the game. Press Home to leave.')}},6000)}});
+ nr.on('shot',m=>{const d=m.data;if(m.isMe||!started||m.peer!==oppPeer||state!='wait'||!d||![d.sx,d.vx,d.vy].every(Number.isFinite))return;
+  if(Math.hypot(d.vx,d.vy)>MAXV*1.01)return;striker.x=Math.max(100,Math.min(500,d.sx));spectate=true;state='move';striker.vx=d.vx;striker.vy=d.vy});
+ nr.on('sync',m=>{const d=m.data;if(m.isMe||!started||m.peer!==oppPeer||!d||!Array.isArray(d.c)||d.c.length>40||!d.s||(d.cur!='w'&&d.cur!='b'))return;
+  if(!d.c.every(a=>Array.isArray(a)&&['w','b','q'].includes(a[0])&&Number.isFinite(a[1])&&Number.isFinite(a[2])))return;
+  bodies=d.c.map(a=>B(a[1],a[2],a[0]));score=nn(d.s);cred=nn(d.cr);owe=nn(d.ow);pendingQ=d.pq=='w'||d.pq=='b'?d.pq:null;cur=d.cur;spectate=false;
+  if(d.over){over=true;state='over';$('s1').textContent=score.w;$('s2').textContent=score.b;showEnd(score.w-score.b)}
+  else{startTurn();if(d.m)say(String(d.m).slice(0,160)+' '+$('msg').textContent)}});
+ nr.on('rematch',m=>{if(m.isMe||!started||m.peer!==oppPeer)return;opRM=true;if(over&&!myRM)$('endS').textContent='Your opponent wants a rematch!';tryRM()});
+ nr.presence({id:me,t:Date.now()}).catch(()=>{});
+ let wt=0;clearInterval(dgT);dgT=setInterval(()=>{if(!nr||started){$('diag').textContent='';return}wt++;$('diag').textContent='Connection: '+(room.connected()?'online':'not connected')+' \u00b7 People in this room: '+nr.peers().filter(p=>p.presence&&p.presence.id).length+' \u00b7 '+wt+'s'+(wt>20?' \u00b7 Still alone? Check you both typed the same code.':'')},1000);roomCode=code.toUpperCase();$('wait').hidden=!host;$('bigcode').textContent=roomCode;st.textContent=host?'Waiting for your friend to join...':'Joined room '+roomCode+'. Waiting for the host. If nobody appears, check the code.';
+}
+$('play-on').onclick=()=>{$('home').hidden=true;$('lobby').hidden=false;$('lstat').textContent=''};
+$('lback').onclick=()=>{leaveNet();$('wait').hidden=true;$('lobby').hidden=true;$('home').hidden=false};
+$('mk').onclick=()=>{const a='abcdefghjkmnpqrstuvwxyz23456789';let c='';for(let i=0;i<4;i++)c+=a[Math.floor(Math.random()*a.length)];$('code').value=c.toUpperCase();joinRoom(c,true)};
+$('jn').onclick=()=>{const c=$('code').value.trim().toLowerCase();if(!/^[a-z0-9]{3,8}$/.test(c)){$('lstat').textContent='Enter a room code (3-8 letters or numbers).';return}joinRoom(c,false)};
+$('code').addEventListener('input',()=>{$('code').value=$('code').value.toUpperCase().replace(/[^A-Z0-9]/g,'')});
+$('code').addEventListener('keydown',e=>{if(e.key=='Enter')$('jn').click()});
+$('cp').onclick=async()=>{try{await navigator.clipboard.writeText(roomCode);$('cp').textContent='Copied!'}catch(e){$('cp').textContent='Select the code above'}setTimeout(()=>{$('cp').textContent='Copy code'},2000)};
+$('leave2').onclick=()=>$('home-btn').click();
+function moving(){return bodies.some(o=>Math.hypot(o.vx,o.vy)>.08)}
+function loop(){
+ if(state=='move'){for(let i=0;i<SUB;i++)step();
+  if(!moving()){bodies.forEach(o=>{o.vx=o.vy=0});if(spectate){spectate=false;state='wait'}else settle()}}
+ draw();requestAnimationFrame(loop);
+}
+function circ(x,y,r,f,s){g.beginPath();g.arc(x,y,r,0,7);if(f){g.fillStyle=f;g.fill()}if(s){g.strokeStyle=s;g.lineWidth=1.5;g.stroke()}}
+function draw(){
+ g.fillStyle='#e8c88a';g.fillRect(0,0,W,W);
+ g.strokeStyle='#5a3a1c';g.lineWidth=1.5;
+ for(const y of [100,500]){g.strokeRect(100,y-16,400,32)}
+ for(const y of [100,500])for(const x of [100,500])circ(x,y,13,'#b8472b','#5a3a1c');
+ circ(W/2,W/2,80,null,'#5a3a1c');circ(W/2,W/2,22,null,'#b8472b');
+ for(const p of PK){circ(p[0],p[1],PR+3,'#5a3a1c');circ(p[0],p[1],PR,'#1a120a');circ(p[0],p[1],PR-6,'rgba(255,255,255,.06)')}
+ for(const o of bodies){
+  if(o.t=='s'){circ(o.x+2,o.y+3,o.r,'rgba(0,0,0,.25)');circ(o.x,o.y,o.r,'#5b8fc9','#1f3f66');circ(o.x,o.y,o.r*.55,null,'#1f3f66');continue}
+  circ(o.x+1.5,o.y+2,o.r,'rgba(0,0,0,.3)');
+  if(o.t=='w'){circ(o.x,o.y,o.r,'#f6eed8','#8a7a58');circ(o.x,o.y,o.r*.55,null,'#b6a67f')}
+  else if(o.t=='b'){circ(o.x,o.y,o.r,'#262626','#000');circ(o.x,o.y,o.r*.55,null,'#555')}
+  else{circ(o.x,o.y,o.r,'#c0392b','#6d1a10');circ(o.x,o.y,o.r*.55,null,'#f0a090')}}
+ if(state=='aim'&&(cur=='w'||vs2)&&drag&&aim){
+  const dx=striker.x-aim.x,dy=striker.y-aim.y,d=Math.hypot(dx,dy);
+  if(d>6){const p=Math.min(d,120)/120,ux=dx/d,uy=dy/d;
+   g.setLineDash([6,6]);g.strokeStyle='rgba(30,20,10,.7)';g.lineWidth=2;g.beginPath();g.moveTo(striker.x,striker.y);g.lineTo(striker.x+ux*(60+240*p),striker.y+uy*(60+240*p));g.stroke();g.setLineDash([]);
+   g.strokeStyle='#a3361f';g.lineWidth=4;g.beginPath();g.moveTo(striker.x,striker.y);g.lineTo(striker.x-ux*Math.min(d,120),striker.y-uy*Math.min(d,120));g.stroke()}}
+}
+function pt(e){const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*W/r.height}}
+cv.addEventListener('pointerdown',e=>{if(state!='aim'||(cur!='w'&&!vs2))return;const p=pt(e);
+ if(Math.hypot(p.x-striker.x,p.y-striker.y)<50){drag=true;aim=p;cv.setPointerCapture(e.pointerId)}});
+cv.addEventListener('pointermove',e=>{if(drag)aim=pt(e)});
+cv.addEventListener('pointerup',e=>{if(!drag)return;drag=false;const p=pt(e);
+ const dx=striker.x-p.x,dy=striker.y-p.y,d=Math.hypot(dx,dy);aim=null;
+ if(d>12){const v=Math.min(d,120)/120*MAXV;launch(dx/d*v,dy/d*v);say('')}});
+for(const id of ['pos','pos2'])$(id).addEventListener('input',e=>{if(state=='aim'&&(cur=='w'||vs2)){striker.x=freeX(+e.target.value,striker.y);e.target.value=striker.x}});
+$('new').onclick=()=>{init()};$('again').onclick=()=>{if(online)rematch();else init()};
+function clear(a,b,ign,rad){
+ const vx=b.x-a.x,vy=b.y-a.y,l2=vx*vx+vy*vy||1;
+ return bodies.every(o=>{if(o===ign||o.t=='s')return true;
+  let t=Math.max(0,Math.min(1,((o.x-a.x)*vx+(o.y-a.y)*vy)/l2));
+  return Math.hypot(a.x+vx*t-o.x,a.y+vy*t-o.y)>rad+o.r-1})}
+function aiMove(){
+ if(over)return;
+ const noise=+$('lvl').value;let best=null;
+ const tg=bodies.filter(o=>o.t=='b'||o.t=='q');
+ for(let sx=100;sx<=500;sx+=20){if(!ok(sx,100))continue;const S={x:sx,y:100};
+  for(const c of tg)for(const P of PK){
+   let dx=P[0]-c.x,dy=P[1]-c.y,d2=Math.hypot(dx,dy);dx/=d2;dy/=d2;
+   const G={x:c.x-dx*(RS+RC),y:c.y-dy*(RS+RC)};
+   if(G.x<RS||G.x>W-RS||G.y<RS||G.y>W-RS)continue;
+   let vx=G.x-S.x,vy=G.y-S.y,d1=Math.hypot(vx,vy);vx/=d1;vy/=d1;
+   const cs=vx*dx+vy*dy;if(cs<.35)continue;
+   if(!clear(S,G,c,RS)||!clear(c,P,c,RC))continue;
+   const sc=cs*100-(d1+d2)*.05-(c.t=='q'?4:0);
+   if(!best||sc>best.sc)best={sc,sx,vx,vy,d1,d2}}}
+ if(!best){const c=tg[Math.floor(Math.random()*tg.length)]||bodies[0];
+  const sx=freeX(100+Math.random()*400,100),vx=c.x-sx,vy=c.y-100,d=Math.hypot(vx,vy);
+  best={sx,vx:vx/d,vy:vy/d,d1:d,d2:150}}
+ striker.x=best.sx;
+ let a=Math.atan2(best.vy,best.vx)+(Math.random()*2-1)*noise;
+ const v=Math.max(7,Math.min(22,.022*(best.d1+best.d2*2)+5))*(1+(Math.random()*2-1)*noise);
+ setTimeout(()=>{if(!over&&state=='ai')launch(Math.cos(a)*v,Math.sin(a)*v)},600);
+}
+function start(v){vs2=v;$('home').hidden=true;$('game').hidden=false;$('n1').textContent=v?'Player 1 (white)':'You (white)';$('n2').textContent=v?'Player 2 (black)':'Computer (black)';$('lvl').hidden=$('lvlL').hidden=v;$('l1').parentElement.hidden=false;$('new').hidden=false;$('row2').querySelector('label').textContent='Player 2 striker';$('row2').hidden=!v;$('l1').textContent=v?'Player 1 striker':'Striker position';$('gt').textContent=v?'Carrom · Two players':'Carrom · Computer mode';init()}$('play-ai').onclick=()=>start(false);$('play-2p').onclick=()=>start(true);$('home-btn').onclick=()=>{leaveNet();over=true;state='idle';$('game').hidden=true;$('home').hidden=false};
+init();loop();
+</script></body></html>
